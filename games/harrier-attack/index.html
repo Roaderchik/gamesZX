@@ -177,6 +177,9 @@
       const canvas = document.querySelector("#game");
       const ctx = canvas.getContext("2d");
       const W = canvas.width, H = canvas.height;
+      const playerSprite = new Image();
+      playerSprite.src = "assets/harrier.svg";
+      const playerWidth = 80, playerHeight = 30;
       const keys = new Set();
       let state = "title", lastTime = 0, scroll = 0, spawnTimer = 0;
       let score = 0, lives = 3, bombs = 5, player, shots, bombsInFlight, enemies, particles, cannons;
@@ -252,15 +255,9 @@
       function drawPlayer() {
         if (player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0) return;
         const x = player.x, y = player.y;
-        // Original chunky jet silhouette
-        rect(x + 2, y + 13, 51, 8, colors.white);
-        rect(x + 17, y + 5, 24, 9, colors.white);
-        rect(x + 28, y, 12, 8, colors.cyan);
-        rect(x + 21, y + 19, 20, 15, colors.white);
-        rect(x + 12, y + 29, 28, 5, colors.white);
-        rect(x + 7, y + 11, 12, 4, colors.pink);
-        rect(x + 43, y + 15, 10, 4, colors.yellow);
-        rect(x - 5, y + 15, 7, 4, colors.pink);
+        if (playerSprite.complete && playerSprite.naturalWidth > 0) {
+          ctx.drawImage(playerSprite, Math.round(x), Math.round(y), playerWidth, playerHeight);
+        }
       }
 
       function spawnEnemy() {
@@ -317,12 +314,12 @@
         player.x = Math.max(24, Math.min(290, player.x));
         player.y = Math.max(45, Math.min(265, player.y));
         if ((keys.has("Space") || keys.has(" ") || keys.has("KeyJ")) && player.cooldown <= 0) {
-          shots.push({ x: player.x + 51, y: player.y + 15, vx: 430 });
+          shots.push({ x: player.x + playerWidth - 4, y: player.y + 15, vx: 430 });
           player.cooldown = .19;
         }
         if ((keys.has("KeyZ") || keys.has("KeyK")) && bombs > 0) {
           keys.delete("KeyZ"); keys.delete("KeyK"); bombs--;
-          bombsInFlight.push({ x: player.x + 28, y: player.y + 29, vy: 150 });
+          bombsInFlight.push({ x: player.x + 40, y: player.y + playerHeight - 1, vy: 150 });
         }
         spawnTimer -= dt;
         if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 1.4 + Math.random() * 1.1; }
@@ -382,7 +379,8 @@
 
         for (const shot of shots) {
           if (shot.enemy) {
-            if (player.invuln <= 0 && overlaps({x: shot.x, y: shot.y}, player, 5, 4, 48, 34)) {
+            if (player.invuln <= 0 && overlaps({x: shot.x, y: shot.y},
+              {x: player.x + 7, y: player.y + 5}, 5, 4, 66, 20)) {
               shot.x = -100; lives--; player.invuln = 1.5; addBurst(player.x + 20, player.y + 17, colors.pink);
               if (lives <= 0) state = "gameover";
             }

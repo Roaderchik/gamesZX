@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="111" height="42" viewBox="0 0 111 42" shape-rendering="crispEdges">
+  <!-- Pixel-art side view of the Harrier, facing right. -->
+  <path fill="#343a3a" d="M7 1h28l10 6 13 13h13v6H49L34 17H11V7H7z"/>
+  <path fill="#667060" d="M10 3h22l8 5 13 13H38l-8-7H14v7H8z"/>
+  <path fill="#59604f" d="M2 23h21l10-6 15 5-12 8H23l-9 10H3l6-11H1z"/>
+  <path fill="#3c423e" d="M2 23h17l-8 7-5 8H1l5-9H0z"/>
+  <path fill="#777e73" d="M13 18h54l9 3 15 1 17 4-2 4H73l-9 4H22l-5-5H9l4-7z"/>
+  <path fill="#a2aaa0" d="M20 19h41l9 3 16 1 18 4-4 2H72l-9 4H26l-7-5H14z"/>
+  <path fill="#5b655e" d="M27 29h18l-7 10H21z"/>
+  <path fill="#727c70" d="M44 28h23l-5 8H39z"/>
+  <path fill="#c0c6c2" d="M68 28h35l8-2 3 2-4 3H73l-8 3H44l3-4z"/>
+  <path fill="#343b3c" d="M71 23h13v8H71zM87 25h18v2H87z"/>
+  <path fill="#20282b" d="M74 23h5v8h-5z"/>
+  <path fill="#287e9d" d="M65 11h20l6 10H69z"/>
+  <path fill="#5db5d0" d="M70 13h8l5 8H68z"/>
+  <path fill="#f0f0dc" d="M80 13h3l4 8h-3z"/>
+  <path fill="#d2d7d1" d="M90 23h13l6 3H90z"/>
+  <path fill="#242a2c" d="M102 27h8l-1 3h-9z"/>
+  <path fill="#4a5250" d="M20 20h15v3H20zM48 20h14v2H48z"/>
+  <path fill="#d7d7c8" d="M12 25h6v5h-6z"/>
+  <path fill="#26394f" d="M13 24h4v6h-4z"/>
+  <path fill="#e6e8df" d="M12 25h5v1h-5z"/>
+  <path fill="#c3c6b8" d="M17 25h2v4h-2z"/>
+  <path fill="#7c463b" d="M52 34h27v4H52z"/>
+  <path fill="#e5e3d8" d="M54 33h20v2H54z"/>
+  <path fill="#d7503d" d="M75 34h8v4h-8z"/>
+  <path fill="#343a3a" d="M45 35h8v5h-8zM21 33h7v4h-7z"/>
+  <path fill="#a5aca4" d="M29 36h12v2H29zM84 30h16v2H84z"/>
+</svg>
