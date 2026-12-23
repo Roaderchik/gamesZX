@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11142b">
+  <title>Вау-вау и полиция!</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Courier New", monospace;
+      background: #11142b;
+      color: #f5f3d7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: radial-gradient(ellipse at 50% 0%, #272a50 0, transparent 65%), #11142b;
+    }
+    .cabinet { width: min(100%, 960px); }
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      color: #fff5a8;
+      font-size: clamp(18px, 4vw, 29px);
+      letter-spacing: .08em;
+      text-shadow: 3px 3px #a33b63;
+    }
+    .edition { color: #8edbe0; font-size: 11px; letter-spacing: .1em; }
+    .screen {
+      position: relative;
+      overflow: hidden;
+      border: 4px solid #747b9a;
+      background: #171a39;
+      box-shadow: 0 0 0 4px #272a50, 0 18px 60px #060711;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 900 / 560;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: .11;
+      background: repeating-linear-gradient(transparent 0 3px, #08091a 4px);
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      color: #b6bdd7;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+    .controls strong { color: #fff5a8; font-weight: normal; }
+    .mobile-controls { display: none; }
+    .mobile-controls button {
+      display: grid;
+      place-items: center;
+      min-width: 48px;
+      min-height: 48px;
+      border: 1px solid #747b9a;
+      border-radius: 6px;
+      background: #272a50;
+      color: #fff5a8;
+      font: bold 14px "Courier New", monospace;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mobile-controls button:active { background: #454b78; border-color: #fff5a8; }
+    .dpad { display: grid; grid-template: repeat(3, 48px) / repeat(3, 48px); gap: 3px; }
+    .dpad button:nth-child(1) { grid-area: 1 / 2; }
+    .dpad button:nth-child(2) { grid-area: 2 / 1; }
+    .dpad button:nth-child(3) { grid-area: 2 / 3; }
+    .dpad button:nth-child(4) { grid-area: 3 / 2; }
+    .mobile-actions { display: grid; align-content: center; gap: 7px; }
+    @media (max-width: 640px) {
+      body { padding: 10px; }
+      .edition { display: none; }
+      .mobile-controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+      .controls { font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="cabinet">
+    <header>
+      <h1>Вау-вау и полиция!</h1>
+      <span class="edition">Дворовая аркада · 8-bit edition</span>
+    </header>
+    <div class="screen">
+      <canvas id="game" width="900" height="560" aria-label="Пиксельная игра: доберись до дома"></canvas>
+      <div class="scanlines"></div>
+    </div>
+    <div class="controls">
+      <div><strong>← ↑ → ↓</strong> или <strong>W A S D</strong> — движение</div>
+      <div><strong>ПРОБЕЛ</strong> — быстро перебежать &nbsp; <strong>ENTER</strong> — старт / заново</div>
+    </div>
+    <div class="mobile-controls" aria-label="Управление для телефона">
+      <div class="dpad">
+        <button data-key="ArrowUp" aria-label="Вверх">▲</button>
+        <button data-key="ArrowLeft" aria-label="Влево">◀</button>
+        <button data-key="ArrowRight" aria-label="Вправо">▶</button>
+        <button data-key="ArrowDown" aria-label="Вниз">▼</button>
+      </div>
+      <div class="mobile-actions">
+        <button data-key="Space">БЫСТРО!</button>
+        <button data-key="Enter">СТАРТ / ЗАНОВО</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const keys = new Set();
+      const colors = {
+        ink: "#171a39", white: "#f5f3d7", yellow: "#fff5a8", cyan: "#8edbe0",
+        pink: "#df6686", grass: "#42675e", grass2: "#527964", path: "#77735f",
+        pathLight: "#92896c", red: "#e44d64", blue: "#50b8dc"
+      };
+      const walls = [
+        { x: 0, y: 0, w: 900, h: 26 }, { x: 0, y: 534, w: 900, h: 26 },
+        { x: 0, y: 0, w: 26, h: 560 }, { x: 874, y: 0, w: 26, h: 560 },
+        { x: 156, y: 28, w: 20, h: 145 }, { x: 156, y: 243, w: 20, h: 125 },
+        { x: 320, y: 28, w: 20, h: 115 }, { x: 320, y: 224, w: 20, h: 144 },
+        { x: 500, y: 28, w: 20, h: 145 }, { x: 500, y: 253, w: 20, h: 115 },
+        { x: 685, y: 28, w: 20, h: 105 }, { x: 685, y: 213, w: 20, h: 155 },
+        { x: 176, y: 368, w: 144, h: 18 }, { x: 340, y: 368, w: 160, h: 18 },
+        { x: 520, y: 368, w: 165, h: 18 }, { x: 684, y: 368, w: 190, h: 18 },
+        { x: 70, y: 438, w: 122, h: 18 }, { x: 253, y: 438, w: 142, h: 18 },
+        { x: 462, y: 438, w: 148, h: 18 }, { x: 674, y: 438, w: 140, h: 18 }
+      ];
+      const snackSpots = [{ x: 258, y: 92 }, { x: 420, y: 300 }, { x: 615, y: 92 }];
+      let state = "title", player, police, snacks, time, sirenTime, dashCooldown, message;
+
+      function reset() {
+        player = { x: 77, y: 290, r: 12, caught: 0, dash: 0 };
+        police = { x: 800, y: 295, r: 15, alert: 0, wobble: 0 };
+        snacks = snackSpots.map(p => ({ ...p, found: false }));
+        time = 0; sirenTime = 0; dashCooldown = 0; message = "";
+      }
+      function start() { reset(); state = "playing"; }
+      const rect = (x, y, w, h, color) => {
+        ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h);
+      };
+      function text(value, x, y, size = 16, color = colors.white, align = "left") {
+        ctx.fillStyle = color; ctx.font = `bold ${size}px "Courier New", monospace`;
+        ctx.textAlign = align; ctx.fillText(value, x, y);
+      }
+      const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      function blocked(x, y, r) {
+        const box = { x: x - r, y: y - r, w: r * 2, h: r * 2 };
+        return walls.some(w => overlap(box, w));
+      }
+      function move(entity, dx, dy) {
+        if (!blocked(entity.x + dx, entity.y, entity.r)) entity.x += dx;
+        if (!blocked(entity.x, entity.y + dy, entity.r)) entity.y += dy;
+      }
+      function drawBuilding(x, y, w, h, wall, roof, label) {
+        rect(x + 5, y + 7, w, h, "rgba(10,12,25,.35)");
+        rect(x, y, w, h, wall); rect(x, y, w, 12, roof);
+        for (let wx = x + 17; wx < x + w - 12; wx += 35) {
+          rect(wx, y + 26, 17, 22, "#9bd1c4"); rect(wx + 4, y + 30, 9, 14, "#d5d69c");
+        }
+        rect(x + w / 2 - 13, y + h - 24, 26, 24, "#654b55");
+        text(label, x + w / 2, y + h + 18, 10, colors.white, "center");
+      }
+      function drawPerson(x, y, isPolice, flash = 0) {
+        const px = Math.round(x), py = Math.round(y);
+        // Pixel-art body, face, cap and feet.
+        rect(px - 10, py + 1, 20, 17, isPolice ? "#38577d" : "#b84d62");
+        rect(px - 8, py - 10, 16, 13, "#e5b28a");
+        rect(px - 10, py - 13, 20, 6, isPolice ? "#253c67" : "#3e304b");
+        rect(px - 4, py - 5, 2, 2, colors.ink); rect(px + 3, py - 5, 2, 2, colors.ink);
+        rect(px - 9, py + 17, 7, 5, colors.ink); rect(px + 3, py + 17, 7, 5, colors.ink);
+        if (isPolice) {
+          rect(px - 7, py + 4, 14, 4, colors.cyan);
+          const c = flash ? colors.red : colors.blue;
+          rect(px - 8, py - 18, 16, 5, c);
+          rect(px - 4, py - 20, 8, 3, colors.white);
+        } else {
+          rect(px + 7, py + 5, 8, 11, "#d2a33e");
+          rect(px + 8, py + 3, 6, 3, colors.yellow);
+        }
+      }
+      function drawWorld() {
+        rect(0, 0, W, H, colors.grass);
+        // Tiny lawn pixels.
+        for (let i = 0; i < 92; i++) {
+          const x = 35 + (i * 97) % 830, y = 35 + (i * 61) % 480;
+          rect(x, y, 3, 3, i % 2 ? colors.grass2 : "#77926b");
+        }
+        // Walkways.
+        rect(26, 174, 848, 69, colors.path);
+        rect(26, 388, 848, 50, colors.path);
+        rect(26, 248, 848, 12, colors.pathLight);
+        rect(26, 407, 848, 4, colors.pathLight);
+        for (let x = 40; x < 860; x += 48) {
+          rect(x, 207, 22, 3, "#9a9073"); rect(x + 15, 421, 18, 3, "#9a9073");
+        }
+        drawBuilding(39, 43, 102, 111, "#89634e", "#d89458", "КАФЕ");
+        drawBuilding(193, 43, 103, 111, "#6a6682", "#a85876", "ЛАРЁК");
+        drawBuilding(365, 43, 102, 111, "#92734f", "#d69a58", "ДОМ");
+        drawBuilding(539, 43, 117, 111, "#5e7181", "#4b536b", "ПОЧТА");
+        // Destination home, highlighted door.
+        drawBuilding(735, 43, 115, 111, "#716a81", "#bf6878", "ДОМ № 7");
+        rect(780, 130, 25, 24, "#65bd84"); rect(787, 135, 11, 19, "#a9e49b");
+        // Benches, trees, flowerbeds.
+        for (const [x, y] of [[225, 287], [450, 287], [760, 292], [105, 480], [560, 480]]) {
+          rect(x - 15, y + 6, 30, 5, "#765541"); rect(x - 12, y, 24, 7, "#b78a5a");
+          rect(x - 11, y + 11, 4, 7, "#433c49"); rect(x + 7, y + 11, 4, 7, "#433c49");
+        }
+        for (const [x, y] of [[370, 290], [650, 290], [845, 480]]) {
+          rect(x - 4, y + 2, 8, 19, "#765541");
+          rect(x - 16, y - 10, 32, 18, "#315d4d");
+          rect(x - 10, y - 17, 20, 11, "#58805a");
+        }
+        walls.forEach(w => rect(w.x, w.y, w.w, w.h, "#514f4b"));
+        // Safe goal glow.
+        ctx.fillStyle = `rgba(119,255,164,${.10 + Math.sin(time * 4) * .04})`;
+        ctx.fillRect(776, 125, 34, 34);
+        rect(785, 132, 25, 26, "#40805e"); rect(791, 137, 13, 21, "#b6dd8d");
+        text("ДОМОЙ", 798, 174, 11, colors.white, "center");
+      }
+      function drawSnacks() {
+        snacks.forEach((s, i) => {
+          if (s.found) return;
+          const bob = Math.sin(time * 5 + i) * 2;
+          rect(s.x - 8, s.y - 7 + bob, 16, 14, "#e5bb57");
+          rect(s.x - 5, s.y - 4 + bob, 10, 8, "#fff0a0");
+          text("✦", s.x, s.y + 4 + bob, 11, "#8b6042", "center");
+        });
+      }
+      function drawHud() {
+        rect(0, 0, W, 28, "rgba(17,20,43,.9)");
+        text("ПЕРЕКУСЫ", 16, 19, 12, colors.cyan);
+        text(`${snacks.filter(s => s.found).length}/${snacks.length}`, 114, 19, 13);
+        text("ДОМОЙ →", 870, 19, 12, colors.yellow, "right");
+        if (state === "playing" && police.alert > 0) {
+          const width = Math.min(115, 115 * police.alert);
+          text("ВНИМАНИЕ", 420, 19, 11, colors.pink, "center");
+          rect(463, 10, 115, 8, "#33344c"); rect(463, 10, width, 8, colors.pink);
+        }
+      }
+      function drawOverlay(title, line1, line2) {
+        rect(0, 0, W, H, "rgba(12,14,34,.76)");
+        rect(128, 104, 644, 342, "rgba(28,32,63,.94)");
+        rect(128, 104, 644, 4, colors.cyan); rect(128, 442, 644, 4, colors.pink);
+        text(title, W / 2, 171, 33, colors.yellow, "center");
+        text(line1, W / 2, 222, 17, colors.white, "center");
+        text(line2, W / 2, 252, 15, colors.cyan, "center");
+        text("← ↑ → ↓  /  WASD — ДВИГАТЬСЯ", W / 2, 313, 14, colors.white, "center");
+        text("ПРОБЕЛ — КОРОТКИЙ РЫВОК", W / 2, 340, 14, colors.white, "center");
+        text("ENTER ИЛИ КНОПКА — НАЧАТЬ", W / 2, 394, 15, colors.yellow, "center");
+      }
+      function update(dt) {
+        if (state !== "playing") return;
+        time += dt; sirenTime += dt; dashCooldown = Math.max(0, dashCooldown - dt);
+        const sprinting = keys.has("Space") && dashCooldown <= 0;
+        if (sprinting) { player.dash = .18; dashCooldown = .85; }
+        player.dash = Math.max(0, player.dash - dt);
+        let dx = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+        let dy = (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0) - (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0);
+        const len = Math.hypot(dx, dy) || 1;
+        const speed = player.dash > 0 ? 310 : 165;
+        move(player, dx / len * speed * dt, dy / len * speed * dt);
+
+        const distance = Math.hypot(player.x - police.x, player.y - police.y);
+        if (distance < 250) police.alert = Math.min(1, police.alert + dt * .34);
+        else police.alert = Math.max(0, police.alert - dt * .13);
+        const chase = police.alert > .1;
+        let tx = chase ? player.x : 800 + Math.sin(time * .65) * 28;
+        let ty = chase ? player.y : 292 + Math.sin(time * .9) * 35;
+        let ax = tx - police.x, ay = ty - police.y, al = Math.hypot(ax, ay) || 1;
+        const policeSpeed = chase ? 112 : 40;
+        move(police, ax / al * policeSpeed * dt, ay / al * policeSpeed * dt);
+        police.wobble += dt;
+        snacks.forEach(s => {
+          if (!s.found && Math.hypot(s.x - player.x, s.y - player.y) < 24) {
+            s.found = true; message = "Вкусняшка! +100"; player.caught = Math.max(0, player.caught - .08);
+          }
+        });
+        if (Math.hypot(798 - player.x, 145 - player.y) < 35) state = "won";
+        if (Math.hypot(player.x - police.x, player.y - police.y) < 25) {
+          player.caught += dt;
+          if (player.caught > 1.15) state = "caught";
+        } else player.caught = Math.max(0, player.caught - dt * .65);
+      }
+      function render() {
+        drawWorld(); drawSnacks();
+        const sirenFlash = Math.floor(sirenTime * 8) % 2;
+        drawPerson(police.x, police.y, true, sirenFlash);
+        drawPerson(player.x, player.y + Math.sin(time * 12) * (state === "playing" ? 1 : 0), false);
+        if (state === "playing" && police.alert > .2 && Math.floor(sirenTime * 5) % 2 === 0) {
+          text("ВУУ-ВУУ!", police.x, police.y - 27, 12, sirenFlash ? colors.pink : colors.cyan, "center");
+        }
+        if (player.dash > 0) {
+          rect(player.x - 18, player.y + 6, 8, 3, colors.yellow);
+          rect(player.x - 25, player.y + 12, 6, 3, colors.cyan);
+        }
+        drawHud();
+        if (state === "title") drawOverlay("ПИВО И ВАУ-ВАУ!", "Герой отдыхал во дворе — и услышал сирену!", "Доберись до двери с зелёной меткой. За руль герой не садится.");
+        if (state === "won") drawOverlay("ДОМА!", "Успел до того, как началась суматоха.", `Собрано перекусов: ${snacks.filter(s => s.found).length} из ${snacks.length}.`);
+        if (state === "caught") drawOverlay("ОЙ-ОЙ!", "Патруль догнал героя. Никто не пострадал!", "Попробуй ещё раз: используй короткий рывок и обходи препятствия.");
+      }
+      function frame(now) {
+        const dt = Math.min((now - (frame.last || now)) / 1000, .033);
+        frame.last = now; update(dt); render(); requestAnimationFrame(frame);
+      }
+      window.addEventListener("keydown", event => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
+        keys.add(event.code);
+        if (event.code === "Enter" && state !== "playing") start();
+      });
+      window.addEventListener("keyup", event => keys.delete(event.code));
+      window.addEventListener("blur", () => keys.clear());
+      document.querySelectorAll("[data-key]").forEach(button => {
+        const code = button.dataset.key;
+        const press = event => {
+          event.preventDefault();
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          keys.add(code); button.setPointerCapture?.(event.pointerId);
+          if (code === "Enter" && state !== "playing") start();
+        };
+        const release = event => { event.preventDefault(); keys.delete(code); };
+        button.addEventListener("pointerdown", press);
+        ["pointerup", "pointercancel", "lostpointercapture"].forEach(name => button.addEventListener(name, release));
+      });
+      reset();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
