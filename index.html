@@ -177,7 +177,7 @@
       const W = canvas.width, H = canvas.height;
       const keys = new Set();
       let state = "title", lastTime = 0, scroll = 0, spawnTimer = 0;
-      let score = 0, lives = 3, bombs = 5, player, shots, bombsInFlight, enemies, particles;
+      let score = 0, lives = 3, bombs = 5, player, shots, bombsInFlight, enemies, particles, cannons;
 
       const colors = {
         sky: "#283c72", cloud: "#91c9c4", sea: "#236e91", seaLight: "#48b6b0",
@@ -187,7 +187,7 @@
       const reset = () => {
         score = 0; lives = 3; bombs = 5; scroll = 0; spawnTimer = 1;
         player = { x: 135, y: 190, invuln: 0, cooldown: 0 };
-        shots = []; bombsInFlight = []; enemies = []; particles = [];
+        shots = []; bombsInFlight = []; enemies = []; particles = []; cannons = [];
       };
       const start = () => { reset(); state = "playing"; };
       const rect = (x, y, w, h, color) => {
@@ -235,10 +235,16 @@
           rect(islandX + 105, 325, 128, 12, "#d5c078");
           for (let k = 0; k < 5; k++) rect(islandX + 113 + k * 23, 329, 10, 3, colors.white);
           if (n % 2 === 0) {
-            rect(islandX + 242, 296, 12, 25, colors.ink);
-            rect(islandX + 236, 291, 24, 7, colors.pink);
+            drawCannon(islandX + 238);
           }
         }
+      }
+
+      function drawCannon(x) {
+        rect(x, 309, 25, 9, colors.ink);
+        rect(x + 5, 302, 15, 9, colors.pink);
+        rect(x - 10, 299, 22, 4, colors.yellow);
+        rect(x + 7, 306, 5, 3, colors.white);
       }
 
       function drawPlayer() {
@@ -256,9 +262,11 @@
       }
 
       function spawnEnemy() {
-        const y = 55 + Math.random() * 205;
-        enemies.push({ x: W + 30, y, type: Math.random() < .72 ? "jet" : "turret",
-          speed: 95 + Math.random() * 65, cooldown: 1.2 + Math.random() * 1.6 });
+        const type = Math.random() < .62 ? "jet" : "ship";
+        const y = type === "jet" ? 55 + Math.random() * 205 : 330 + Math.random() * 55;
+        enemies.push({ x: W + 30, y, type, direction: -1,
+          speed: type === "jet" ? 95 + Math.random() * 65 : 65 + Math.random() * 40,
+          cooldown: 1.2 + Math.random() * 1.6 });
       }
       function drawEnemy(enemy) {
         if (enemy.type === "jet") {
@@ -266,11 +274,25 @@
           rect(enemy.x + 10, enemy.y + 3, 18, 8, colors.pink);
           rect(enemy.x + 19, enemy.y, 10, 5, colors.yellow);
           rect(enemy.x + 8, enemy.y + 15, 19, 5, colors.pink);
-        } else {
-          rect(enemy.x, 315, 30, 15, colors.ink);
-          rect(enemy.x + 7, 306, 13, 10, colors.pink);
-          rect(enemy.x + 14, 304, 21, 4, colors.yellow);
+        } else if (enemy.type === "ship") {
+          rect(enemy.x + 5, enemy.y + 13, 35, 7, colors.ink);
+          rect(enemy.x, enemy.y + 15, 10, 5, colors.pink);
+          rect(enemy.x + 12, enemy.y + 8, 19, 6, colors.pink);
+          rect(enemy.x + 18, enemy.y + 2, 4, 8, colors.white);
+          rect(enemy.x + 23, enemy.y, 8, 5, colors.yellow);
+          rect(enemy.x + 8, enemy.y + 21, 31, 2, colors.seaLight);
         }
+      }
+
+      function islandOverlappingShip(enemy) {
+        const left = enemy.x + scroll, right = left + 40;
+        const firstIsland = Math.floor((left - 745) / 800);
+        const lastIsland = Math.floor((right - 470) / 800);
+        for (let n = firstIsland; n <= lastIsland; n++) {
+          const start = n * 800 + 470, end = n * 800 + 745;
+          if (left < end && right > start) return { start, end };
+        }
+        return null;
       }
 
       function drawHud() {
@@ -302,10 +324,23 @@
         }
         spawnTimer -= dt;
         if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 1.4 + Math.random() * 1.1; }
-        shots.forEach(s => s.x += s.vx * dt);
         bombsInFlight.forEach(b => { b.y += b.vy * dt; b.x += 90 * dt; });
         enemies.forEach(e => {
-          e.x -= (e.speed + scroll * .006) * dt;
+          if (e.type === "ship") {
+            e.x += e.direction * e.speed * dt;
+            const island = islandOverlappingShip(e);
+            if (island) {
+              if (e.direction < 0) {
+                e.x = island.end - scroll + 1;
+                e.direction = 1;
+              } else {
+                e.x = island.start - scroll - 41;
+                e.direction = -1;
+              }
+            }
+          } else {
+            e.x -= (e.speed + scroll * .006) * dt;
+          }
           if (e.type === "jet") e.y += Math.sin((scroll + e.x) * .025) * 22 * dt;
           e.cooldown -= dt;
           if (e.type === "jet" && e.cooldown <= 0 && e.x < 650) {
@@ -313,9 +348,33 @@
             e.cooldown = 2.2;
           }
         });
-        shots = shots.filter(s => s.x > -20 && s.x < W + 20);
-        bombsInFlight = bombsInFlight.filter(b => b.y < 342);
-        enemies = enemies.filter(e => e.x > -50);
+        const firstCannonTile = Math.floor((scroll - 712) / 800);
+        const lastCannonTile = Math.floor((scroll + W - 712) / 800);
+        for (let n = firstCannonTile; n <= lastCannonTile; n++) {
+          if (n % 2 !== 0) continue;
+          const worldX = n * 800 + 708;
+          let cannon = cannons.find(c => c.worldX === worldX);
+          if (!cannon) {
+            cannon = { worldX, cooldown: .8 + Math.random() * 1.2 };
+            cannons.push(cannon);
+          }
+          cannon.cooldown -= dt;
+          if (cannon.cooldown <= 0) {
+            const x = worldX - scroll - 10;
+            const y = 306;
+            const travelTime = Math.max(.25, (x - player.x) / 260);
+            shots.push({ x, y, vx: -260,
+              vy: Math.max(-100, Math.min(40, (player.y + 17 - y) / travelTime)), enemy: true });
+            cannon.cooldown = 2.3 + Math.random() * 1.2;
+          }
+        }
+        cannons = cannons.filter(c => c.worldX - scroll > -50);
+        shots.forEach(s => { s.x += s.vx * dt; s.y += (s.vy || 0) * dt; });
+        shots = shots.filter(s => s.x > -20 && s.x < W + 20 && s.y > 0 && s.y < H);
+        bombsInFlight = bombsInFlight.filter(b => b.y < H);
+        enemies = enemies.filter(e => e.type === "ship"
+          ? (e.direction < 0 ? e.x > -50 : e.x < W + 50)
+          : e.x > -50);
         particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
         particles = particles.filter(p => p.life > 0);
 
@@ -333,9 +392,9 @@
           }
         }
         for (const bomb of bombsInFlight) {
-          const hit = enemies.find(e => e.type === "turret" && bomb.x > e.x - 15 && bomb.x < e.x + 35 && bomb.y > 292);
+          const hit = enemies.find(e => e.type === "ship" && overlaps(bomb, e, 5, 13, 40, 23));
           if (hit) {
-            addBurst(hit.x + 15, 315, colors.pink); hit.x = -100; bomb.y = H; score += 250;
+            addBurst(hit.x + 15, hit.y + 15, colors.pink); hit.x = -100; bomb.y = H; score += 250;
           }
         }
       }
