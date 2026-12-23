@@ -4,444 +4,123 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11142b">
-  <title>Harrier Attack — браузерная игра</title>
+  <meta name="description" content="Коллекция небольших браузерных игр в пиксельном стиле.">
+  <title>Аркадный зал — игры</title>
   <style>
     :root {
       color-scheme: dark;
       font-family: "Courier New", monospace;
       background: #11142b;
       color: #f5f3d7;
+      --muted: #b6bdd7;
+      --cyan: #8edbe0;
+      --yellow: #fff5a8;
+      --pink: #df6686;
     }
     * { box-sizing: border-box; }
     body {
       min-height: 100vh;
       margin: 0;
-      display: grid;
-      place-items: center;
-      padding: 20px;
+      padding: 48px 20px;
       background:
         radial-gradient(ellipse at 50% 0%, #272a50 0, transparent 65%),
         #11142b;
     }
-    .cabinet { width: min(100%, 960px); }
-    header {
-      display: flex;
-      align-items: end;
-      justify-content: space-between;
-      gap: 16px;
+    main { width: min(100%, 980px); margin: 0 auto; }
+    .eyebrow {
       margin: 0 0 12px;
+      color: var(--cyan);
+      font-size: 12px;
+      letter-spacing: .18em;
       text-transform: uppercase;
     }
     h1 {
       margin: 0;
-      color: #fff5a8;
-      font-size: clamp(18px, 4vw, 29px);
-      letter-spacing: .12em;
-      text-shadow: 3px 3px #a33b63;
+      color: var(--yellow);
+      font-size: clamp(30px, 7vw, 58px);
+      letter-spacing: .08em;
+      line-height: 1;
+      text-shadow: 4px 4px var(--pink);
+      text-transform: uppercase;
     }
-    .edition { color: #8edbe0; font-size: 11px; letter-spacing: .1em; }
-    .screen {
-      position: relative;
-      border: 4px solid #747b9a;
-      background: #171a39;
-      box-shadow: 0 0 0 4px #272a50, 0 18px 60px #060711;
-      overflow: hidden;
+    .intro {
+      max-width: 580px;
+      margin: 24px 0 36px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.7;
     }
-    canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      aspect-ratio: 800 / 450;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
+    .games {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: 18px;
     }
-    .scanlines {
-      pointer-events: none;
-      position: absolute;
-      inset: 0;
-      opacity: .14;
-      background: repeating-linear-gradient(transparent 0 3px, #08091a 4px);
-    }
-    .controls {
+    .game-card {
       display: flex;
-      justify-content: space-between;
-      gap: 14px;
-      margin-top: 15px;
-      color: #b6bdd7;
-      font-size: 12px;
-      line-height: 1.8;
+      min-height: 238px;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 24px;
+      border: 2px solid #747b9a;
+      background: rgba(23, 26, 57, .88);
+      box-shadow: 6px 6px 0 #272a50;
+      text-decoration: none;
+      color: inherit;
+      transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
     }
-    .controls strong { color: #fff5a8; font-weight: normal; }
-    .mobile-controls { display: none; }
-    .mobile-controls button {
-      display: grid;
-      place-items: center;
-      min-width: 58px;
-      min-height: 58px;
-      border: 1px solid #747b9a;
-      border-radius: 6px;
-      background: #272a50;
-      color: #fff5a8;
-      font: bold 14px "Courier New", monospace;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
+    .game-card:hover, .game-card:focus-visible {
+      transform: translate(-2px, -2px);
+      border-color: var(--yellow);
+      box-shadow: 8px 8px 0 #a33b63;
+      outline: none;
     }
-    .mobile-controls button {
-      -webkit-tap-highlight-color: transparent;
+    .game-number { color: var(--cyan); font-size: 12px; letter-spacing: .12em; }
+    .game-card h2 {
+      margin: 28px 0 10px;
+      color: var(--yellow);
+      font-size: clamp(20px, 4vw, 27px);
+      text-transform: uppercase;
     }
-    .mobile-controls button:active {
-      background: #454b78;
-      border-color: #fff5a8;
+    .game-card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .play {
+      margin-top: auto;
+      padding-top: 24px;
+      color: var(--pink);
+      font-size: 13px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
     }
-    .dpad {
-      display: grid;
-      grid-template: repeat(3, 58px) / repeat(3, 58px);
-      gap: 4px;
+    footer { margin-top: 40px; color: #747b9a; font-size: 11px; letter-spacing: .08em; }
+    @media (max-width: 520px) {
+      body { padding: 36px 16px; }
+      .intro { margin: 20px 0 28px; }
+      .game-card { min-height: 210px; padding: 20px; }
     }
-    .dpad button:nth-child(1) { grid-area: 1 / 2; }
-    .dpad button:nth-child(2) { grid-area: 2 / 1; }
-    .dpad button:nth-child(3) { grid-area: 2 / 3; }
-    .dpad button:nth-child(4) { grid-area: 3 / 2; }
-    .mobile-actions {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(76px, 1fr));
-      align-content: center;
-      gap: 8px;
-    }
-    .mobile-actions button { min-width: 76px; }
-    .mobile-actions .start-button {
-      grid-column: 1 / -1;
-      min-height: 42px;
-      color: #8edbe0;
-    }
-    @media (max-width: 640px) {
-      body { padding: 10px; }
-      .cabinet { width: 100%; }
-      .controls { font-size: 10px; }
-      .edition { display: none; }
-      .mobile-controls {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin-top: 12px;
-      }
-      .mobile-controls button { min-width: 48px; min-height: 48px; }
-      .dpad { grid-template: repeat(3, 48px) / repeat(3, 48px); gap: 3px; }
-      .mobile-actions { grid-template-columns: repeat(2, minmax(58px, 1fr)); gap: 6px; }
-      .mobile-actions button { min-width: 58px; padding: 4px; font-size: 12px; }
-      .mobile-actions .start-button { min-height: 38px; }
-    }
-    @media (max-width: 360px) {
-      .mobile-controls { gap: 4px; }
-      .mobile-controls button { min-width: 42px; min-height: 44px; }
-      .dpad { grid-template: repeat(3, 44px) / repeat(3, 42px); gap: 2px; }
-      .mobile-actions { grid-template-columns: repeat(2, minmax(52px, 1fr)); gap: 4px; }
-      .mobile-actions button { min-width: 52px; font-size: 11px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>
 <body>
-  <main class="cabinet">
-    <header>
-      <h1>Harrier Attack</h1>
-      <span class="edition">Unofficial browser tribute · 1984 / 2026</span>
-    </header>
-    <div class="screen">
-      <canvas id="game" width="800" height="450" aria-label="Игра Harrier Attack"></canvas>
-      <div class="scanlines"></div>
-    </div>
-    <div class="controls">
-      <div><strong>← → ↑ ↓</strong> движение &nbsp; <strong>ПРОБЕЛ</strong> огонь</div>
-      <div><strong>Z</strong> бомба &nbsp; <strong>ENTER</strong> старт / заново</div>
-    </div>
-    <div class="mobile-controls" aria-label="Игровое управление">
-      <div class="dpad" aria-label="Движение">
-        <button data-key="ArrowUp" aria-label="Вверх">▲</button>
-        <button data-key="ArrowLeft" aria-label="Влево">◀</button>
-        <button data-key="ArrowRight" aria-label="Вправо">▶</button>
-        <button data-key="ArrowDown" aria-label="Вниз">▼</button>
-      </div>
-      <div class="mobile-actions">
-        <button data-key="Space">ОГОНЬ</button>
-        <button data-key="KeyZ">БОМБА</button>
-        <button class="start-button" data-key="Enter">СТАРТ / ЗАНОВО</button>
-      </div>
-    </div>
+  <main>
+    <p class="eyebrow">8-bit browser arcade</p>
+    <h1>Аркадный зал</h1>
+    <p class="intro">Выбирай игру и запускай прямо в браузере. Никаких установок — только пиксели, кнопки и немного ностальгии.</p>
+    <section class="games" aria-label="Список игр">
+      <a class="game-card" href="games/harrier-attack/">
+        <span class="game-number">ИГРА 01 · ВОЗДУШНЫЙ БОЙ</span>
+        <h2>Harrier Attack</h2>
+        <p>Поднимайся в небо, уклоняйся от врагов и освобождай острова.</p>
+        <span class="play">Играть →</span>
+      </a>
+      <a class="game-card" href="games/wawpolic/">
+        <span class="game-number">ИГРА 02 · ДВОРОВАЯ АРКАДА</span>
+        <h2>Вау-вау и полиция!</h2>
+        <p>Пиксельный забег по дворам — доберись до дома и не попадись.</p>
+        <span class="play">Играть →</span>
+      </a>
+    </section>
+    <footer>МАЛЕНЬКАЯ КОЛЛЕКЦИЯ БОЛЬШИХ ПРИКЛЮЧЕНИЙ</footer>
   </main>
-  <script>
-    (() => {
-      const canvas = document.querySelector("#game");
-      const ctx = canvas.getContext("2d");
-      const W = canvas.width, H = canvas.height;
-      const keys = new Set();
-      let state = "title", lastTime = 0, scroll = 0, spawnTimer = 0;
-      let score = 0, lives = 3, bombs = 5, player, shots, bombsInFlight, enemies, particles, cannons;
-
-      const colors = {
-        sky: "#283c72", cloud: "#91c9c4", sea: "#236e91", seaLight: "#48b6b0",
-        land: "#bc9d55", landDark: "#827648", ink: "#171a39", white: "#f5f3d7",
-        pink: "#df6686", yellow: "#fff5a8", cyan: "#8edbe0"
-      };
-      const reset = () => {
-        score = 0; lives = 3; bombs = 5; scroll = 0; spawnTimer = 1;
-        player = { x: 135, y: 190, invuln: 0, cooldown: 0 };
-        shots = []; bombsInFlight = []; enemies = []; particles = []; cannons = [];
-      };
-      const start = () => { reset(); state = "playing"; };
-      const rect = (x, y, w, h, color) => {
-        ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h);
-      };
-      const text = (value, x, y, size = 16, color = colors.white, align = "left") => {
-        ctx.fillStyle = color; ctx.font = `bold ${size}px "Courier New", monospace`;
-        ctx.textAlign = align; ctx.fillText(value, x, y);
-      };
-      const addBurst = (x, y, color = colors.yellow) => {
-        for (let i = 0; i < 9; i++) {
-          const a = Math.random() * Math.PI * 2, speed = 25 + Math.random() * 95;
-          particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-            life: .35 + Math.random() * .35, color });
-        }
-      };
-      const overlaps = (a, b, aw, ah, bw, bh) =>
-        a.x < b.x + bw && a.x + aw > b.x && a.y < b.y + bh && a.y + ah > b.y;
-
-      function drawBackground(dt) {
-        rect(0, 0, W, H, colors.sky);
-        // Distant blocky clouds
-        for (let i = 0; i < 7; i++) {
-          const x = ((i * 157 - scroll * .16) % (W + 130) + W + 130) % (W + 130) - 65;
-          const y = 55 + (i * 47) % 120;
-          rect(x, y, 42, 8, colors.cloud); rect(x + 10, y - 6, 24, 8, colors.cloud);
-          rect(x + 5, y + 8, 33, 4, "#609da8");
-        }
-        const horizon = 300;
-        rect(0, horizon, W, H - horizon, colors.sea);
-        for (let i = 0; i < 18; i++) {
-          const x = ((i * 61 - scroll * .8) % (W + 30) + W + 30) % (W + 30);
-          rect(x, horizon + 16 + (i * 19) % 130, 20 + i % 4 * 5, 2, colors.seaLight);
-        }
-        // Islands repeat with the scrolling landscape
-        const tile = Math.floor(scroll / 800);
-        for (let n = tile; n < tile + 3; n++) {
-          const base = n * 800 - scroll;
-          const islandX = base + 470;
-          rect(islandX, 318, 275, 132, colors.land);
-          rect(islandX + 30, 305, 190, 18, colors.land);
-          rect(islandX + 76, 291, 98, 18, colors.land);
-          rect(islandX + 28, 340, 250, 6, colors.landDark);
-          // runway
-          rect(islandX + 105, 325, 128, 12, "#d5c078");
-          for (let k = 0; k < 5; k++) rect(islandX + 113 + k * 23, 329, 10, 3, colors.white);
-          if (n % 2 === 0) {
-            drawCannon(islandX + 238);
-          }
-        }
-      }
-
-      function drawCannon(x) {
-        rect(x, 309, 25, 9, colors.ink);
-        rect(x + 5, 302, 15, 9, colors.pink);
-        rect(x - 10, 299, 22, 4, colors.yellow);
-        rect(x + 7, 306, 5, 3, colors.white);
-      }
-
-      function drawPlayer() {
-        if (player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0) return;
-        const x = player.x, y = player.y;
-        // Original chunky jet silhouette
-        rect(x + 2, y + 13, 51, 8, colors.white);
-        rect(x + 17, y + 5, 24, 9, colors.white);
-        rect(x + 28, y, 12, 8, colors.cyan);
-        rect(x + 21, y + 19, 20, 15, colors.white);
-        rect(x + 12, y + 29, 28, 5, colors.white);
-        rect(x + 7, y + 11, 12, 4, colors.pink);
-        rect(x + 43, y + 15, 10, 4, colors.yellow);
-        rect(x - 5, y + 15, 7, 4, colors.pink);
-      }
-
-      function spawnEnemy() {
-        const type = Math.random() < .62 ? "jet" : "ship";
-        const y = type === "jet" ? 55 + Math.random() * 205 : 330 + Math.random() * 55;
-        enemies.push({ x: W + 30, y, type, direction: -1,
-          speed: type === "jet" ? 95 + Math.random() * 65 : 65 + Math.random() * 40,
-          cooldown: 1.2 + Math.random() * 1.6 });
-      }
-      function drawEnemy(enemy) {
-        if (enemy.type === "jet") {
-          rect(enemy.x, enemy.y + 9, 37, 7, colors.pink);
-          rect(enemy.x + 10, enemy.y + 3, 18, 8, colors.pink);
-          rect(enemy.x + 19, enemy.y, 10, 5, colors.yellow);
-          rect(enemy.x + 8, enemy.y + 15, 19, 5, colors.pink);
-        } else if (enemy.type === "ship") {
-          rect(enemy.x + 5, enemy.y + 13, 35, 7, colors.ink);
-          rect(enemy.x, enemy.y + 15, 10, 5, colors.pink);
-          rect(enemy.x + 12, enemy.y + 8, 19, 6, colors.pink);
-          rect(enemy.x + 18, enemy.y + 2, 4, 8, colors.white);
-          rect(enemy.x + 23, enemy.y, 8, 5, colors.yellow);
-          rect(enemy.x + 8, enemy.y + 21, 31, 2, colors.seaLight);
-        }
-      }
-
-      function islandOverlappingShip(enemy) {
-        const left = enemy.x + scroll, right = left + 40;
-        const firstIsland = Math.floor((left - 745) / 800);
-        const lastIsland = Math.floor((right - 470) / 800);
-        for (let n = firstIsland; n <= lastIsland; n++) {
-          const start = n * 800 + 470, end = n * 800 + 745;
-          if (left < end && right > start) return { start, end };
-        }
-        return null;
-      }
-
-      function drawHud() {
-        rect(0, 0, W, 31, "rgba(17,20,43,.86)");
-        text("SCORE", 18, 21, 13, colors.cyan); text(String(score).padStart(6, "0"), 91, 21, 14);
-        text("LIVES", 247, 21, 13, colors.cyan); text("◆ ".repeat(lives).trim(), 315, 21, 14, colors.pink);
-        text("BOMBS", 500, 21, 13, colors.cyan); text(String(bombs).padStart(2, "0"), 575, 21, 14);
-        text("SECTOR 01", 780, 21, 13, colors.yellow, "right");
-      }
-
-      function update(dt) {
-        if (state !== "playing") return;
-        scroll += 100 * dt;
-        player.cooldown -= dt; player.invuln = Math.max(0, player.invuln - dt);
-        const speed = 205;
-        if (keys.has("ArrowLeft") || keys.has("KeyA")) player.x -= speed * dt;
-        if (keys.has("ArrowRight") || keys.has("KeyD")) player.x += speed * dt;
-        if (keys.has("ArrowUp") || keys.has("KeyW")) player.y -= speed * dt;
-        if (keys.has("ArrowDown") || keys.has("KeyS")) player.y += speed * dt;
-        player.x = Math.max(24, Math.min(290, player.x));
-        player.y = Math.max(45, Math.min(265, player.y));
-        if ((keys.has("Space") || keys.has(" ") || keys.has("KeyJ")) && player.cooldown <= 0) {
-          shots.push({ x: player.x + 51, y: player.y + 15, vx: 430 });
-          player.cooldown = .19;
-        }
-        if ((keys.has("KeyZ") || keys.has("KeyK")) && bombs > 0) {
-          keys.delete("KeyZ"); keys.delete("KeyK"); bombs--;
-          bombsInFlight.push({ x: player.x + 28, y: player.y + 29, vy: 150 });
-        }
-        spawnTimer -= dt;
-        if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 1.4 + Math.random() * 1.1; }
-        bombsInFlight.forEach(b => { b.y += b.vy * dt; b.x += 90 * dt; });
-        enemies.forEach(e => {
-          if (e.type === "ship") {
-            e.x += e.direction * e.speed * dt;
-            const island = islandOverlappingShip(e);
-            if (island) {
-              if (e.direction < 0) {
-                e.x = island.end - scroll + 1;
-                e.direction = 1;
-              } else {
-                e.x = island.start - scroll - 41;
-                e.direction = -1;
-              }
-            }
-          } else {
-            e.x -= (e.speed + scroll * .006) * dt;
-          }
-          if (e.type === "jet") e.y += Math.sin((scroll + e.x) * .025) * 22 * dt;
-          e.cooldown -= dt;
-          if (e.type === "jet" && e.cooldown <= 0 && e.x < 650) {
-            shots.push({ x: e.x - 4, y: e.y + 12, vx: -250, enemy: true });
-            e.cooldown = 2.2;
-          }
-        });
-        const firstCannonTile = Math.floor((scroll - 712) / 800);
-        const lastCannonTile = Math.floor((scroll + W - 712) / 800);
-        for (let n = firstCannonTile; n <= lastCannonTile; n++) {
-          if (n % 2 !== 0) continue;
-          const worldX = n * 800 + 708;
-          let cannon = cannons.find(c => c.worldX === worldX);
-          if (!cannon) {
-            cannon = { worldX, cooldown: .8 + Math.random() * 1.2 };
-            cannons.push(cannon);
-          }
-          cannon.cooldown -= dt;
-          if (cannon.cooldown <= 0) {
-            const x = worldX - scroll - 10;
-            const y = 306;
-            const travelTime = Math.max(.25, (x - player.x) / 260);
-            shots.push({ x, y, vx: -260,
-              vy: Math.max(-100, Math.min(40, (player.y + 17 - y) / travelTime)), enemy: true });
-            cannon.cooldown = 2.3 + Math.random() * 1.2;
-          }
-        }
-        cannons = cannons.filter(c => c.worldX - scroll > -50);
-        shots.forEach(s => { s.x += s.vx * dt; s.y += (s.vy || 0) * dt; });
-        shots = shots.filter(s => s.x > -20 && s.x < W + 20 && s.y > 0 && s.y < H);
-        bombsInFlight = bombsInFlight.filter(b => b.y < H);
-        enemies = enemies.filter(e => e.type === "ship"
-          ? (e.direction < 0 ? e.x > -50 : e.x < W + 50)
-          : e.x > -50);
-        particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
-        particles = particles.filter(p => p.life > 0);
-
-        for (const shot of shots) {
-          if (shot.enemy) {
-            if (player.invuln <= 0 && overlaps({x: shot.x, y: shot.y}, player, 5, 4, 48, 34)) {
-              shot.x = -100; lives--; player.invuln = 1.5; addBurst(player.x + 20, player.y + 17, colors.pink);
-              if (lives <= 0) state = "gameover";
-            }
-          } else {
-            const hit = enemies.find(e => e.type === "jet" && overlaps(shot, e, 8, 4, 37, 20));
-            if (hit) {
-              addBurst(hit.x + 15, hit.y + 10); hit.x = -100; shot.x = W + 100; score += 100;
-            }
-          }
-        }
-        for (const bomb of bombsInFlight) {
-          const hit = enemies.find(e => e.type === "ship" && overlaps(bomb, e, 5, 13, 40, 23));
-          if (hit) {
-            addBurst(hit.x + 15, hit.y + 15, colors.pink); hit.x = -100; bomb.y = H; score += 250;
-          }
-        }
-      }
-
-      function render(dt) {
-        drawBackground(dt);
-        enemies.forEach(drawEnemy);
-        shots.forEach(s => rect(s.x, s.y, 9, 4, s.enemy ? colors.pink : colors.yellow));
-        bombsInFlight.forEach(b => { rect(b.x, b.y, 5, 9, colors.yellow); rect(b.x + 1, b.y + 9, 3, 4, colors.pink); });
-        particles.forEach(p => rect(p.x, p.y, 3, 3, p.color));
-        if (state !== "title") drawPlayer();
-        drawHud();
-        if (state === "title" || state === "gameover") {
-          rect(0, 0, W, H, "rgba(17,20,43,.72)");
-          text(state === "title" ? "HARRIER ATTACK" : "MISSION OVER", W / 2, 175, 34, colors.yellow, "center");
-          text(state === "title" ? "SCRAMBLE THE HARRIER!" : `FINAL SCORE  ${String(score).padStart(6, "0")}`, W / 2, 218, 17, colors.white, "center");
-          text("PRESS ENTER OR START BUTTON", W / 2, 273, 16, colors.cyan, "center");
-          text("ARROWS MOVE  ·  SPACE FIRE  ·  Z DROP BOMB", W / 2, 316, 12, colors.white, "center");
-        }
-      }
-      function frame(time) {
-        const dt = Math.min((time - lastTime) / 1000 || 0, .033);
-        lastTime = time; update(dt); render(dt); requestAnimationFrame(frame);
-      }
-      window.addEventListener("keydown", event => {
-        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
-        keys.add(event.code);
-        if (event.code === "Enter" && state !== "playing") start();
-      });
-      window.addEventListener("keyup", event => keys.delete(event.code));
-      window.addEventListener("blur", () => keys.clear());
-      document.querySelectorAll("[data-key]").forEach(button => {
-        const code = button.dataset.key;
-        const press = event => {
-          event.preventDefault();
-          if (event.pointerType === "mouse" && event.button !== 0) return;
-          keys.add(code);
-          button.setPointerCapture?.(event.pointerId);
-          if (code === "Enter" && state !== "playing") start();
-        };
-        const release = event => { event.preventDefault(); keys.delete(code); };
-        button.addEventListener("pointerdown", press);
-        ["pointerup", "pointercancel", "lostpointercapture"].forEach(name => button.addEventListener(name, release));
-      });
-      reset();
-      requestAnimationFrame(frame);
-    })();
-  </script>
 </body>
 </html>

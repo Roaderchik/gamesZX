@@ -37,7 +37,9 @@
       letter-spacing: .08em;
       text-shadow: 3px 3px #a33b63;
     }
-    .edition { color: #8edbe0; font-size: 11px; letter-spacing: .1em; }
+    .edition, .back-link { color: #8edbe0; font-size: 11px; letter-spacing: .1em; }
+    .back-link { text-decoration: none; }
+    .back-link:hover, .back-link:focus-visible { color: #fff5a8; }
     .screen {
       position: relative;
       overflow: hidden;
@@ -105,7 +107,7 @@
   <main class="cabinet">
     <header>
       <h1>Вау-вау и полиция!</h1>
-      <span class="edition">Дворовая аркада · 8-bit edition</span>
+      <a class="back-link" href="../../index.html">← ВСЕ ИГРЫ</a>
     </header>
     <div class="screen">
       <canvas id="game" width="900" height="560" aria-label="Пиксельная игра: доберись до дома"></canvas>
