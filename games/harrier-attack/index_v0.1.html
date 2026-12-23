@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151c">
+  <title>Harrier Attack — браузерная игра</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      background: #10151c;
+      color: #e8e4d8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background:
+        radial-gradient(ellipse at 50% 0%, #232c37 0, transparent 65%),
+        #10151c;
+    }
+    .cabinet { width: min(100%, 960px); }
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 0 12px;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      color: #f2c14e;
+      font-size: clamp(18px, 4vw, 29px);
+      letter-spacing: .12em;
+
+    }
+    .edition, .back-link { color: #93a4b3; font-size: 11px; letter-spacing: .1em; }
+    .back-link { text-decoration: none; }
+    .back-link:hover, .back-link:focus-visible { color: #f2c14e; }
+    .screen {
+      position: relative;
+      border: 4px solid #55606e;
+      background: #141a22;
+      box-shadow: 0 0 0 4px #232c37, 0 18px 60px #05070a;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 800 / 450;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      opacity: .14;
+      background: repeating-linear-gradient(transparent 0 3px, #08091a 4px);
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 15px;
+      color: #a9b2bc;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+    .controls strong { color: #f2c14e; font-weight: normal; }
+    .mobile-controls { display: none; }
+    .mobile-controls button {
+      display: grid;
+      place-items: center;
+      min-width: 58px;
+      min-height: 58px;
+      border: 1px solid #55606e;
+      border-radius: 6px;
+      background: #232c37;
+      color: #f2c14e;
+      font: bold 14px "Trebuchet MS", "Segoe UI", sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .mobile-controls button {
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mobile-controls button:active {
+      background: #39465a;
+      border-color: #f2c14e;
+    }
+    .dpad {
+      display: grid;
+      grid-template: repeat(3, 58px) / repeat(3, 58px);
+      gap: 4px;
+    }
+    .dpad button:nth-child(1) { grid-area: 1 / 2; }
+    .dpad button:nth-child(2) { grid-area: 2 / 1; }
+    .dpad button:nth-child(3) { grid-area: 2 / 3; }
+    .dpad button:nth-child(4) { grid-area: 3 / 2; }
+    .mobile-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(76px, 1fr));
+      align-content: center;
+      gap: 8px;
+    }
+    .mobile-actions button { min-width: 76px; }
+    .mobile-actions .start-button {
+      grid-column: 1 / -1;
+      min-height: 42px;
+      color: #93a4b3;
+    }
+    @media (max-width: 640px) {
+      body { padding: 10px; }
+      .cabinet { width: 100%; }
+      .controls { font-size: 10px; }
+      .edition { display: none; }
+      .mobile-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .mobile-controls button { min-width: 48px; min-height: 48px; }
+      .dpad { grid-template: repeat(3, 48px) / repeat(3, 48px); gap: 3px; }
+      .mobile-actions { grid-template-columns: repeat(2, minmax(58px, 1fr)); gap: 6px; }
+      .mobile-actions button { min-width: 58px; padding: 4px; font-size: 12px; }
+      .mobile-actions .start-button { min-height: 38px; }
+    }
+    @media (max-width: 360px) {
+      .mobile-controls { gap: 4px; }
+      .mobile-controls button { min-width: 42px; min-height: 44px; }
+      .dpad { grid-template: repeat(3, 44px) / repeat(3, 42px); gap: 2px; }
+      .mobile-actions { grid-template-columns: repeat(2, minmax(52px, 1fr)); gap: 4px; }
+      .mobile-actions button { min-width: 52px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="cabinet">
+    <header>
+      <h1>Harrier Attack</h1>
+      <a class="back-link" href="../../index.html">← ВСЕ ИГРЫ</a>
+    </header>
+    <div class="screen">
+      <canvas id="game" width="800" height="450" aria-label="Игра Harrier Attack"></canvas>
+
+    </div>
+    <div class="controls">
+      <div><strong>← → ↑ ↓</strong> движение &nbsp; <strong>ПРОБЕЛ</strong> огонь</div>
+      <div><strong>Z</strong> бомба &nbsp; <strong>ENTER</strong> старт / заново</div>
+    </div>
+    <div class="mobile-controls" aria-label="Игровое управление">
+      <div class="dpad" aria-label="Движение">
+        <button data-key="ArrowUp" aria-label="Вверх">▲</button>
+        <button data-key="ArrowLeft" aria-label="Влево">◀</button>
+        <button data-key="ArrowRight" aria-label="Вправо">▶</button>
+        <button data-key="ArrowDown" aria-label="Вниз">▼</button>
+      </div>
+      <div class="mobile-actions">
+        <button data-key="Space">ОГОНЬ</button>
+        <button data-key="KeyZ">БОМБА</button>
+        <button class="start-button" data-key="Enter">СТАРТ / ЗАНОВО</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const playerSprite = new Image();
+      playerSprite.src = "assets/harrier.svg";
+      const playerWidth = 80, playerHeight = 31;
+      const enemySprites = Object.fromEntries(
+        ["enemy_fighter", "enemy_aa_gun", "enemy_sam", "enemy_ship", "enemy_aa_gun_v2", "enemy_sam_v2",
+          "enemy_missile", "enemy_missile_fly"]
+          .map(name => {
+            const image = new Image();
+            image.src = `assets/${name}.svg`;
+            return [name, image];
+          })
+      );
+      const enemySizes = {
+        enemy_fighter: [80, 28],
+        enemy_aa_gun: [40, 26],
+        enemy_sam: [48, 30],
+        enemy_ship: [200, 56],
+        enemy_aa_gun_v2: [40, 26],
+        enemy_sam_v2: [48, 30],
+        enemy_missile: [36, 11],
+        enemy_missile_fly: [48, 11]
+      };
+      const keys = new Set();
+      let state = "title", lastTime = 0, scroll = 0, spawnTimer = 0;
+      let score = 0, lives = 3, bombs = 5, player, shots, bombsInFlight, enemies, particles, defenses;
+
+      const colors = {
+        sky: "#283c72", cloud: "#91c9c4", sea: "#236e91", seaLight: "#48b6b0",
+        land: "#bc9d55", landDark: "#827648", ink: "#141a22", white: "#e8e4d8",
+        pink: "#e0603f", yellow: "#f2c14e", cyan: "#93a4b3"
+      };
+      const reset = () => {
+        score = 0; lives = 3; bombs = 5; scroll = 0; spawnTimer = 1;
+        player = { x: 135, y: 190, invuln: 0, cooldown: 0 };
+        shots = []; bombsInFlight = []; enemies = []; particles = []; defenses = [];
+      };
+      const start = () => { reset(); state = "playing"; };
+      const rect = (x, y, w, h, color) => {
+        ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h);
+      };
+      const text = (value, x, y, size = 16, color = colors.white, align = "left") => {
+        ctx.fillStyle = color; ctx.font = `bold ${size}px "Trebuchet MS", "Segoe UI", sans-serif`;
+        ctx.textAlign = align; ctx.fillText(value, x, y);
+      };
+      const addBurst = (x, y, color = colors.yellow) => {
+        for (let i = 0; i < 9; i++) {
+          const a = Math.random() * Math.PI * 2, speed = 25 + Math.random() * 95;
+          particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+            life: .35 + Math.random() * .35, color });
+        }
+      };
+      const overlaps = (a, b, aw, ah, bw, bh) =>
+        a.x < b.x + bw && a.x + aw > b.x && a.y < b.y + bh && a.y + ah > b.y;
+
+      function poly(points, color) {
+        ctx.fillStyle = color; ctx.beginPath();
+        points.forEach(([x, y], i) => i ? ctx.lineTo(Math.round(x), y) : ctx.moveTo(Math.round(x), y));
+        ctx.closePath(); ctx.fill();
+      }
+      const wrap = (v, size) => ((v % size) + size) % size;
+
+      function drawCloud(x, y, k) {
+        // строки по 2px: тот же мелкий пиксель, что и у спрайтов
+        const rows = [[28,16],[22,30],[18,40],[8,58],[4,70],[0,82],[2,78],[10,62]];
+        rows.forEach(([dx, w], i) => rect(x + dx * k, y + i * 3, w * k, 3,
+          i < 2 ? "#f3dfc4" : i < 6 ? "#c9bfc0" : "#9a9cb0"));
+      }
+
+      function drawBackground(dt) {
+        ["#1f3452","#27405f","#314d6b","#3f5c76","#546d80","#718088","#94928c","#b9a48e","#d9b48c"]
+          .forEach((c, i) => rect(0, i * 34, W, 34, c));
+        for (let i = 0; i < 5; i++) {
+          const x = wrap(i * 211 - scroll * .12, W + 160) - 100;
+          drawCloud(x, 56 + (i * 67) % 130, i % 2 ? .7 : 1);
+        }
+        const horizon = 300;
+        // дальние горы
+        for (let i = -1; i < 4; i++) {
+          const x = i * 340 - wrap(scroll * .2, 340);
+          poly([[x, horizon], [x + 70, 270], [x + 105, 278], [x + 160, 252], [x + 260, horizon]], "#5d6470");
+        }
+        ["#3d6272","#325566","#2a495a","#223d4e","#1c3343"]
+          .forEach((c, i) => rect(0, horizon + i * 30, W, 30, c));
+        for (let i = 0; i < 46; i++) {
+          const depth = (i * 37) % 146;
+          const x = wrap(i * 89 - scroll * (.5 + depth / 250), W + 40) - 20;
+          rect(x, horizon + 3 + depth, 4 + depth / 8, 2, depth < 40 ? "#a9a596" : "#54808a");
+        }
+        const tile = Math.floor(scroll / 800);
+        for (let n = tile; n < tile + 3; n++) {
+          const x = n * 800 - scroll + 470;
+          const shape = (pts, c) => poly(pts.map(([dx, y]) => [x + dx, y]), c);
+          // пена, скала, песок, трава
+          rect(x - 4, 356, 283, 4, "#8fb0ae");
+          shape([[0,356],[10,330],[34,316],[258,316],[268,332],[275,356]], "#5a4c40");
+          shape([[22,356],[34,330],[52,356]], "#46392f");
+          shape([[150,356],[172,326],[196,356]], "#46392f");
+          shape([[228,356],[250,322],[268,356]], "#6e5e4c");
+          rect(x + 2, 350, 272, 6, "#b59a6c");
+          shape([[14,326],[44,304],[84,292],[112,296],[140,316]], "#4d5c3c");
+          rect(x + 28, 316, 232, 6, "#6b7a48");
+          rect(x + 28, 322, 232, 3, "#3f4c31");
+          // полоса
+          rect(x + 105, 317, 112, 6, "#55585a");
+          for (let k = 0; k < 5; k++) rect(x + 112 + k * 21, 319, 9, 2, "#d8d4c4");
+          if (n % 2 === 0) drawDefense(n);
+        }
+      }
+
+      function defenseForTile(tile) {
+        const types = ["enemy_aa_gun", "enemy_sam", "enemy_aa_gun_v2", "enemy_sam_v2"];
+        return types[Math.abs(tile / 2) % types.length];
+      }
+
+      function drawDefense(tile) {
+        const type = defenseForTile(tile);
+        const [width, height] = enemySizes[type];
+        const x = tile * 800 + 708 - scroll - width / 2;
+        const y = 316 - height;
+        const sprite = enemySprites[type];
+        if (sprite.complete && sprite.naturalWidth > 0) ctx.drawImage(sprite, Math.round(x), y, width, height);
+        if (type.includes("sam")) {
+          const missile = enemySprites.enemy_missile;
+          if (missile.complete && missile.naturalWidth > 0)
+            ctx.drawImage(missile, Math.round(x + (width - 36) / 2), y + 4, 36, 11);
+        }
+      }
+
+      function drawPlayer() {
+        if (player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0) return;
+        const x = player.x, y = player.y;
+        if (playerSprite.complete && playerSprite.naturalWidth > 0) {
+          ctx.drawImage(playerSprite, Math.round(x), Math.round(y), playerWidth, playerHeight);
+        }
+      }
+
+      function spawnEnemy() {
+        const type = Math.random() < .62 ? "enemy_fighter" : "enemy_ship";
+        const [width, height] = enemySizes[type];
+        const y = type === "enemy_fighter" ? 55 + Math.random() * 205 : 330 + Math.random() * (H - 330 - height);
+        enemies.push({ x: W + 30, y, type, direction: -1,
+          width, height,
+          speed: type === "enemy_fighter" ? 95 + Math.random() * 65 : 65 + Math.random() * 40,
+          cooldown: 1.2 + Math.random() * 1.6 });
+      }
+      function drawEnemy(enemy) {
+        const sprite = enemySprites[enemy.type];
+        if (sprite?.complete && sprite.naturalWidth > 0)
+          ctx.drawImage(sprite, Math.round(enemy.x), Math.round(enemy.y), enemy.width, enemy.height);
+      }
+
+      function islandOverlappingShip(enemy) {
+        const left = enemy.x + scroll, right = left + enemy.width;
+        const firstIsland = Math.floor((left - 745) / 800);
+        const lastIsland = Math.floor((right - 470) / 800);
+        for (let n = firstIsland; n <= lastIsland; n++) {
+          const start = n * 800 + 470, end = n * 800 + 745;
+          if (left < end && right > start) return { start, end };
+        }
+        return null;
+      }
+
+      function drawHud() {
+        rect(0, 0, W, 31, "#141a22"); rect(0, 31, W, 2, "#55606e");
+        text("SCORE", 18, 21, 13, colors.cyan); text(String(score).padStart(6, "0"), 91, 21, 14);
+        text("LIVES", 247, 21, 13, colors.cyan); text("◆ ".repeat(lives).trim(), 315, 21, 14, colors.pink);
+        text("BOMBS", 500, 21, 13, colors.cyan); text(String(bombs).padStart(2, "0"), 575, 21, 14);
+        text("SECTOR 01", 780, 21, 13, colors.yellow, "right");
+      }
+
+      function update(dt) {
+        if (state !== "playing") return;
+        scroll += 100 * dt;
+        player.cooldown -= dt; player.invuln = Math.max(0, player.invuln - dt);
+        const speed = 205;
+        if (keys.has("ArrowLeft") || keys.has("KeyA")) player.x -= speed * dt;
+        if (keys.has("ArrowRight") || keys.has("KeyD")) player.x += speed * dt;
+        if (keys.has("ArrowUp") || keys.has("KeyW")) player.y -= speed * dt;
+        if (keys.has("ArrowDown") || keys.has("KeyS")) player.y += speed * dt;
+        player.x = Math.max(24, Math.min(290, player.x));
+        player.y = Math.max(45, Math.min(265, player.y));
+        if ((keys.has("Space") || keys.has(" ") || keys.has("KeyJ")) && player.cooldown <= 0) {
+          shots.push({ x: player.x + playerWidth - 4, y: player.y + 15, vx: 430 });
+          player.cooldown = .19;
+        }
+        if ((keys.has("KeyZ") || keys.has("KeyK")) && bombs > 0) {
+          keys.delete("KeyZ"); keys.delete("KeyK"); bombs--;
+          bombsInFlight.push({ x: player.x + 40, y: player.y + playerHeight - 1, vy: 150 });
+        }
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 1.4 + Math.random() * 1.1; }
+        bombsInFlight.forEach(b => { b.y += b.vy * dt; b.x += 90 * dt; });
+        enemies.forEach(e => {
+          if (e.type === "enemy_ship") {
+            e.x += e.direction * e.speed * dt;
+            const island = islandOverlappingShip(e);
+            if (island) {
+              if (e.direction < 0) {
+                e.x = island.end - scroll + 1;
+                e.direction = 1;
+              } else {
+                e.x = island.start - scroll - e.width - 1;
+                e.direction = -1;
+              }
+            }
+          } else {
+            e.x -= (e.speed + scroll * .006) * dt;
+          }
+          if (e.type === "enemy_fighter") e.y += Math.sin((scroll + e.x) * .025) * 22 * dt;
+          e.cooldown -= dt;
+          if (e.type === "enemy_fighter" && e.cooldown <= 0 && e.x < 650) {
+            shots.push({ x: e.x - 4, y: e.y + e.height / 2, vx: -250, enemy: true });
+            e.cooldown = 2.2;
+          }
+        });
+        const firstDefenseTile = Math.floor((scroll - 712) / 800);
+        const lastDefenseTile = Math.floor((scroll + W - 712) / 800);
+        for (let n = firstDefenseTile; n <= lastDefenseTile; n++) {
+          if (n % 2 !== 0) continue;
+          const worldX = n * 800 + 708;
+          let defense = defenses.find(item => item.worldX === worldX);
+          if (!defense) {
+            defense = { worldX, type: defenseForTile(n), cooldown: .8 + Math.random() * 1.2 };
+            defenses.push(defense);
+          }
+          defense.cooldown -= dt;
+          if (defense.cooldown <= 0) {
+            const [width, height] = enemySizes[defense.type];
+            const isSam = defense.type.includes("sam");
+            const x = worldX - scroll - (isSam ? 48 : width) / 2;
+            const y = 316 - height + Math.round(height * .42);
+            const projectileSpeed = isSam ? 235 : 260;
+            const travelTime = Math.max(.25, (x - player.x) / projectileSpeed);
+            shots.push({
+              x, y: y - (isSam ? 5 : 0), vx: -projectileSpeed,
+              vy: Math.max(isSam ? -135 : -100, Math.min(40, (player.y + 17 - y) / travelTime)),
+              enemy: true, missile: isSam
+            });
+            defense.cooldown = defense.type.includes("_v2") ? 1.7 + Math.random() * .8 : 2.3 + Math.random() * 1.2;
+          }
+        }
+        defenses = defenses.filter(defense => defense.worldX - scroll > -80);
+        shots.forEach(s => { s.x += s.vx * dt; s.y += (s.vy || 0) * dt; });
+        shots = shots.filter(s => s.x > -20 && s.x < W + 20 && s.y > 0 && s.y < H);
+        bombsInFlight = bombsInFlight.filter(b => b.y < H);
+        enemies = enemies.filter(e => e.type === "enemy_ship"
+          ? (e.direction < 0 ? e.x > -e.width : e.x < W + 50)
+          : e.x > -e.width);
+        particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+        particles = particles.filter(p => p.life > 0);
+
+        for (const shot of shots) {
+          if (shot.enemy) {
+            if (player.invuln <= 0 && overlaps({x: shot.x, y: shot.y},
+              {x: player.x + 7, y: player.y + 5}, shot.missile ? 48 : 5, shot.missile ? 11 : 4, 66, 20)) {
+              shot.x = -100; lives--; player.invuln = 1.5; addBurst(player.x + 20, player.y + 17, colors.pink);
+              if (lives <= 0) state = "gameover";
+            }
+          } else {
+            const hit = enemies.find(e => e.type === "enemy_fighter" &&
+              overlaps(shot, e, 8, 4, e.width, e.height));
+            if (hit) {
+              addBurst(hit.x + hit.width / 2, hit.y + hit.height / 2);
+              hit.x = -100; shot.x = W + 100; score += 100;
+            }
+          }
+        }
+        for (const bomb of bombsInFlight) {
+          const hit = enemies.find(e => e.type === "enemy_ship" &&
+            overlaps(bomb, e, 5, 13, e.width, e.height));
+          if (hit) {
+            addBurst(hit.x + hit.width / 2, hit.y + hit.height / 2, colors.pink);
+            hit.x = -100; bomb.y = H; score += 250;
+          }
+        }
+      }
+
+      function render(dt) {
+        drawBackground(dt);
+        enemies.forEach(drawEnemy);
+        shots.forEach(s => {
+          if (s.missile) {
+            const sprite = enemySprites.enemy_missile_fly;
+            if (sprite.complete && sprite.naturalWidth > 0)
+              ctx.drawImage(sprite, Math.round(s.x), Math.round(s.y), 48, 11);
+          } else {
+            rect(s.x, s.y, 9, 4, s.enemy ? colors.pink : colors.yellow);
+          }
+        });
+        bombsInFlight.forEach(b => { rect(b.x, b.y, 5, 9, colors.yellow); rect(b.x + 1, b.y + 9, 3, 4, colors.pink); });
+        particles.forEach(p => rect(p.x, p.y, 3, 3, p.color));
+        if (state !== "title") drawPlayer();
+        drawHud();
+        if (state === "title" || state === "gameover") {
+          rect(0, 0, W, H, "rgba(12,17,24,.74)");
+          text(state === "title" ? "HARRIER ATTACK" : "MISSION OVER", W / 2, 175, 34, colors.yellow, "center");
+          text(state === "title" ? "SCRAMBLE THE HARRIER!" : `FINAL SCORE  ${String(score).padStart(6, "0")}`, W / 2, 218, 17, colors.white, "center");
+          text("PRESS ENTER OR START BUTTON", W / 2, 273, 16, colors.cyan, "center");
+          text("ARROWS MOVE  ·  SPACE FIRE  ·  Z DROP BOMB", W / 2, 316, 12, colors.white, "center");
+        }
+      }
+      function frame(time) {
+        const dt = Math.min((time - lastTime) / 1000 || 0, .033);
+        lastTime = time; update(dt); render(dt); requestAnimationFrame(frame);
+      }
+      window.addEventListener("keydown", event => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
+        keys.add(event.code);
+        if (event.code === "Enter" && state !== "playing") start();
+      });
+      window.addEventListener("keyup", event => keys.delete(event.code));
+      window.addEventListener("blur", () => keys.clear());
+      document.querySelectorAll("[data-key]").forEach(button => {
+        const code = button.dataset.key;
+        const press = event => {
+          event.preventDefault();
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          keys.add(code);
+          button.setPointerCapture?.(event.pointerId);
+          if (code === "Enter" && state !== "playing") start();
+        };
+        const release = event => { event.preventDefault(); keys.delete(code); };
+        button.addEventListener("pointerdown", press);
+        ["pointerup", "pointercancel", "lostpointercapture"].forEach(name => button.addEventListener(name, release));
+      });
+      reset();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
