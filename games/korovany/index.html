@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11142b">
+  <meta name="description" content="Беззвучная пиксельная аркада: команда, одежда, конвои и погоня.">
+  <title>Корованы! — браузерная аркада</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Courier New", monospace;
+      background: #11142b;
+      color: #f5f3d7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: radial-gradient(ellipse at 50% 0%, #272a50 0, transparent 65%), #11142b;
+    }
+    .cabinet { width: min(100%, 960px); }
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      color: #fff5a8;
+      font-size: clamp(20px, 4vw, 30px);
+      letter-spacing: .08em;
+      text-shadow: 3px 3px #a33b63;
+    }
+    .back-link { color: #8edbe0; font-size: 11px; letter-spacing: .1em; text-decoration: none; }
+    .back-link:hover, .back-link:focus-visible { color: #fff5a8; }
+    .screen {
+      position: relative;
+      overflow: hidden;
+      border: 4px solid #747b9a;
+      background: #171a39;
+      box-shadow: 0 0 0 4px #272a50, 0 18px 60px #060711;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 900 / 560;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: .1;
+      background: repeating-linear-gradient(transparent 0 3px, #08091a 4px);
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      color: #b6bdd7;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+    .controls strong { color: #fff5a8; font-weight: normal; }
+    .mobile-controls { display: none; }
+    .mobile-controls button {
+      display: grid;
+      place-items: center;
+      min-width: 48px;
+      min-height: 48px;
+      padding: 4px;
+      border: 1px solid #747b9a;
+      border-radius: 6px;
+      background: #272a50;
+      color: #fff5a8;
+      font: bold 12px "Courier New", monospace;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mobile-controls button:active { background: #454b78; border-color: #fff5a8; }
+    .dpad { display: grid; grid-template: repeat(3, 44px) / repeat(3, 44px); gap: 3px; }
+    .dpad button:nth-child(1) { grid-area: 1 / 2; }
+    .dpad button:nth-child(2) { grid-area: 2 / 1; }
+    .dpad button:nth-child(3) { grid-area: 2 / 3; }
+    .dpad button:nth-child(4) { grid-area: 3 / 2; }
+    .mobile-actions { display: grid; align-content: center; gap: 6px; }
+    @media (max-width: 640px) {
+      body { padding: 10px; }
+      .mobile-controls { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 12px; }
+      .controls { font-size: 10px; }
+      .controls > div { max-width: 48%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="cabinet">
+    <header>
+      <h1>Корованы!</h1>
+      <a class="back-link" href="../../index.html">← ВСЕ ИГРЫ</a>
+    </header>
+    <div class="screen">
+      <canvas id="game" width="900" height="560" aria-label="Беззвучная пиксельная аркада про команду и конвои"></canvas>
+      <div class="scanlines"></div>
+    </div>
+    <div class="controls">
+      <div><strong>W A S D</strong> / <strong>← ↑ → ↓</strong> — движение &nbsp; <strong>ПРОБЕЛ</strong> — рывок</div>
+      <div><strong>E</strong> — обчистить конвой &nbsp; <strong>ENTER</strong> — старт / заново</div>
+    </div>
+    <div class="mobile-controls" aria-label="Управление для телефона">
+      <div class="dpad">
+        <button data-key="ArrowUp" aria-label="Вверх">▲</button>
+        <button data-key="ArrowLeft" aria-label="Влево">◀</button>
+        <button data-key="ArrowRight" aria-label="Вправо">▶</button>
+        <button data-key="ArrowDown" aria-label="Вниз">▼</button>
+      </div>
+      <div class="mobile-actions">
+        <button data-action="raid">ОБЫСКАТЬ</button>
+        <button data-key="Space">РЫВОК</button>
+        <button data-key="Enter">СТАРТ / ЗАНОВО</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const keys = new Set();
+      const colors = {
+        ink: "#171a39", white: "#f5f3d7", yellow: "#fff5a8", cyan: "#8edbe0",
+        pink: "#df6686", grass: "#42675e", grass2: "#527964", road: "#55545a",
+        red: "#e44d64", blue: "#50b8dc", green: "#8fe09b"
+      };
+      const clothingSpots = [
+        { x: 100, y: 112 }, { x: 360, y: 135 }, { x: 625, y: 112 },
+        { x: 790, y: 465 }, { x: 310, y: 478 }, { x: 565, y: 485 }
+      ];
+      let state = "title", player, police, bullets, clothing, convoys, cars;
+      let time = 0, spawnTimer = 0, helicopter, toast = "", toastTime = 0;
+      let raidPressed = false;
+
+      function reset() {
+        player = { x: 145, y: 310, r: 12, health: 3, crew: 3, clothes: 0, raids: 0, dash: 0, dashCooldown: 0, invuln: 0 };
+        police = [
+          { x: 755, y: 180, cooldown: 1.4, speed: 64 },
+          { x: 790, y: 420, cooldown: 2.4, speed: 58 }
+        ];
+        bullets = [];
+        clothing = clothingSpots.map(p => ({ ...p, found: false }));
+        convoys = [];
+        cars = [];
+        time = 0; spawnTimer = 2.5;
+        helicopter = { angle: 0, radius: 150, cooldown: 3.2 };
+        toast = ""; toastTime = 0;
+      }
+      function start() { reset(); state = "playing"; }
+      const rect = (x, y, w, h, color) => {
+        ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h);
+      };
+      function text(value, x, y, size = 16, color = colors.white, align = "left") {
+        ctx.fillStyle = color;
+        ctx.font = `bold ${size}px "Courier New", monospace`;
+        ctx.textAlign = align;
+        ctx.fillText(value, x, y);
+      }
+      const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      function say(message) { toast = message; toastTime = 1.8; }
+
+      function drawBuilding(x, y, w, h, wall, roof, label) {
+        rect(x + 5, y + 7, w, h, "rgba(10,12,25,.35)");
+        rect(x, y, w, h, wall); rect(x, y, w, 12, roof);
+        for (let wx = x + 17; wx < x + w - 12; wx += 35) {
+          rect(wx, y + 27, 17, 20, "#9bd1c4");
+          rect(wx + 4, y + 30, 9, 14, "#d5d69c");
+        }
+        rect(x + w / 2 - 12, y + h - 23, 24, 23, "#654b55");
+        text(label, x + w / 2, y + h + 18, 10, colors.white, "center");
+      }
+      function drawWorld() {
+        rect(0, 0, W, H, colors.grass);
+        for (let i = 0; i < 105; i++) {
+          const x = 24 + (i * 97) % 850, y = 30 + (i * 61) % 500;
+          rect(x, y, 3, 3, i % 2 ? colors.grass2 : "#77926b");
+        }
+        // Streets, dashed lane markings, sidewalks.
+        rect(0, 176, W, 70, colors.road);
+        rect(0, 384, W, 64, colors.road);
+        rect(0, 168, W, 8, "#aaa58b"); rect(0, 246, W, 5, "#a49b7b");
+        rect(0, 376, W, 8, "#aaa58b"); rect(0, 448, W, 5, "#a49b7b");
+        for (let x = -30; x < W; x += 74) {
+          rect(x, 208, 38, 3, "#e4d59b");
+          rect(x + 28, 415, 34, 3, "#e4d59b");
+        }
+        drawBuilding(30, 38, 112, 105, "#89634e", "#d89458", "МАГАЗИН");
+        drawBuilding(188, 38, 112, 105, "#6a6682", "#a85876", "СКЛАД");
+        drawBuilding(354, 38, 112, 105, "#92734f", "#d69a58", "ДВОР");
+        drawBuilding(520, 38, 112, 105, "#5e7181", "#4b536b", "АНГАР");
+        drawBuilding(688, 38, 112, 105, "#716a81", "#bf6878", "КАФЕ");
+        for (const [x, y] of [[115, 300], [400, 300], [690, 300], [190, 500], [740, 500]]) {
+          rect(x - 15, y + 6, 30, 5, "#765541"); rect(x - 12, y, 24, 7, "#b78a5a");
+          rect(x - 11, y + 11, 4, 7, "#433c49"); rect(x + 7, y + 11, 4, 7, "#433c49");
+        }
+        for (const [x, y] of [[330, 300], [590, 300], [845, 500]]) {
+          rect(x - 4, y + 2, 8, 19, "#765541");
+          rect(x - 16, y - 10, 32, 18, "#315d4d");
+          rect(x - 10, y - 17, 20, 11, "#58805a");
+        }
+      }
+      function drawPerson(x, y, kind = "crew", tint) {
+        const px = Math.round(x), py = Math.round(y);
+        const shirt = tint || (kind === "cop" ? "#38577d" : kind === "leader" ? "#d2773e" : "#b84d62");
+        rect(px - 8, py + 1, 16, 15, shirt);
+        rect(px - 7, py - 9, 14, 12, "#e5b28a");
+        rect(px - 9, py - 12, 18, 5, kind === "cop" ? "#253c67" : "#3e304b");
+        rect(px - 4, py - 5, 2, 2, colors.ink); rect(px + 3, py - 5, 2, 2, colors.ink);
+        rect(px - 8, py + 16, 6, 5, colors.ink); rect(px + 2, py + 16, 6, 5, colors.ink);
+        if (kind === "cop") {
+          rect(px - 6, py + 4, 12, 3, colors.cyan);
+          rect(px + 7, py + 3, 8, 3, "#20243d");
+          rect(px - 7, py - 17, 14, 4, Math.floor(time * 8) % 2 ? colors.red : colors.blue);
+        } else if (kind === "leader") {
+          rect(px - 3, py + 3, 6, 9, "#f1d05b");
+        }
+      }
+      function drawShirt(x, y, bob = 0) {
+        const py = y + bob;
+        rect(x - 8, py - 8, 16, 16, "#fff5a8");
+        rect(x - 13, py - 6, 6, 8, "#fff5a8"); rect(x + 7, py - 6, 6, 8, "#fff5a8");
+        rect(x - 4, py - 5, 8, 10, "#e44d64");
+      }
+      function drawCar(car, policeCar = false) {
+        const x = car.x, y = car.y;
+        rect(x - 25, y - 10, 50, 22, policeCar ? "#283d62" : "#bd554b");
+        rect(x - 14, y - 8, 25, 16, policeCar ? "#a5d6d4" : "#e4bd70");
+        rect(x - 21, y - 14, 10, 4, "#20243d"); rect(x + 10, y - 14, 10, 4, "#20243d");
+        rect(x - 20, y + 10, 10, 4, "#20243d"); rect(x + 10, y + 10, 10, 4, "#20243d");
+        if (policeCar) {
+          rect(x - 5, y - 13, 10, 4, Math.floor(time * 9) % 2 ? colors.red : colors.blue);
+          rect(x + 18, y - 2, 5, 3, colors.yellow);
+        }
+      }
+      function drawConvoy(van) {
+        const { x, y } = van;
+        rect(x - 39, y - 16, 78, 33, "#393d56");
+        rect(x - 33, y - 13, 49, 27, "#d09b4e");
+        rect(x + 17, y - 11, 17, 21, "#b6d4c8");
+        rect(x + 20, y - 8, 10, 10, "#526b78");
+        rect(x - 30, y - 8, 35, 17, "#b27a38");
+        text("ГРУЗ", x - 12, y + 4, 8, "#fff0a0", "center");
+        rect(x - 26, y - 19, 13, 4, "#20243d"); rect(x + 20, y - 19, 13, 4, "#20243d");
+        rect(x - 26, y + 15, 13, 4, "#20243d"); rect(x + 20, y + 15, 13, 4, "#20243d");
+        rect(x - 42, y - 4, 3, 8, "#fff5a8");
+      }
+      function drawHelicopter() {
+        const x = helicopter.x, y = helicopter.y;
+        rect(x - 17, y - 7, 31, 15, "#3e5365");
+        rect(x - 7, y - 6, 13, 9, "#a9d8d1");
+        rect(x + 13, y - 2, 19, 3, "#3e5365"); rect(x + 29, y - 5, 3, 9, "#3e5365");
+        rect(x - 12, y + 9, 24, 3, "#24283e");
+        rect(x - 20, y - 12, 39, 2, "#c8d6d1");
+        rect(x - 2, y - 15, 3, 6, "#c8d6d1");
+        ctx.strokeStyle = "rgba(255,245,168,.35)";
+        ctx.beginPath(); ctx.arc(x, y + 1, 26, 0, Math.PI * 2); ctx.stroke();
+      }
+      function drawCrew() {
+        const followers = Math.min(4, player.crew - 1);
+        for (let i = followers; i > 0; i--) {
+          const offset = (time * 2 + i * .8);
+          drawPerson(player.x - 25 - i * 12 + Math.sin(offset) * 4,
+            player.y + Math.cos(offset) * 17, "crew", i % 2 ? "#b84d62" : "#6875a7");
+        }
+        drawPerson(player.x, player.y + Math.sin(time * 12) * 1.5, "leader");
+      }
+      function drawHUD() {
+        rect(0, 0, W, 31, "rgba(17,20,43,.94)");
+        text(`КОМАНДА ${player.crew}`, 14, 21, 12, colors.cyan);
+        text(`ОДЕЖДА ${player.clothes}/6`, 170, 21, 12, colors.yellow);
+        text(`КАРАВАНЫ ${player.raids}/3`, 350, 21, 12, colors.green);
+        text("ЗДОРОВЬЕ", 565, 21, 11, colors.cyan);
+        for (let i = 0; i < 3; i++) text(i < player.health ? "♥" : "♡", 650 + i * 20, 21, 14, i < player.health ? colors.pink : "#747b9a");
+        text("E — ОБЫСКАТЬ", 884, 21, 11, colors.white, "right");
+      }
+      function drawOverlay(title, line1, line2) {
+        rect(0, 0, W, H, "rgba(12,14,34,.76)");
+        rect(122, 99, 656, 362, "rgba(28,32,63,.96)");
+        rect(122, 99, 656, 4, colors.cyan); rect(122, 457, 656, 4, colors.pink);
+        text(title, W / 2, 164, 37, colors.yellow, "center");
+        text(line1, W / 2, 209, 16, colors.white, "center");
+        text(line2, W / 2, 236, 14, colors.cyan, "center");
+        text("СОБЕРИ 6 ВЕЩЕЙ И ОБЫЩИ 3 КОНВОЯ", W / 2, 291, 15, colors.yellow, "center");
+        text("WASD / СТРЕЛКИ — БЕГ  ·  ПРОБЕЛ — РЫВОК", W / 2, 324, 13, colors.white, "center");
+        text("E — ОБЫСКАТЬ ФУРГОН, КОГДА ОН РЯДОМ", W / 2, 351, 13, colors.white, "center");
+        text("ENTER ИЛИ КНОПКА — НАЧАТЬ", W / 2, 405, 15, colors.yellow, "center");
+      }
+      function raid() {
+        if (state !== "playing") return;
+        const van = convoys.find(item => !item.raided && distance(player, item) < 76);
+        if (!van) { say("ПОДОЙДИ БЛИЖЕ К КОНВОЮ"); return; }
+        van.raided = true;
+        player.raids++;
+        player.clothes = Math.min(6, player.clothes + 1);
+        player.crew = Math.min(5, player.crew + 1);
+        say("ГРУЗ ДОБЫТ · +1 ВЕЩЬ");
+        if (player.raids >= 3 && player.clothes >= 6) state = "won";
+      }
+      function update(dt) {
+        if (state !== "playing") return;
+        time += dt;
+        toastTime = Math.max(0, toastTime - dt);
+        player.invuln = Math.max(0, player.invuln - dt);
+        player.dash = Math.max(0, player.dash - dt);
+        player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+
+        const dx = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+        const dy = (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0) - (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0);
+        const length = Math.hypot(dx, dy) || 1;
+        const speed = player.dash > 0 ? 340 : 185;
+        player.x = clamp(player.x + dx / length * speed * dt, 28, W - 28);
+        player.y = clamp(player.y + dy / length * speed * dt, 66, H - 24);
+        if (keys.has("Space") && player.dashCooldown <= 0) {
+          player.dash = .22;
+          player.dashCooldown = .85;
+        }
+        if (raidPressed) { raidPressed = false; raid(); }
+
+        clothing.forEach(item => {
+          if (!item.found && distance(player, item) < 25) {
+            item.found = true;
+            player.clothes++;
+            say("ОДЕЖДА СОБРАНА");
+          }
+        });
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          const lane = [194, 224, 400, 430][Math.floor(Math.random() * 4)];
+          convoys.push({ x: W + 50, y: lane, speed: 88 + Math.random() * 24, raided: false });
+          spawnTimer = 6.8 + Math.random() * 2.2;
+        }
+        convoys.forEach(van => { van.x -= van.speed * dt; });
+        convoys = convoys.filter(van => van.x > -70 && !van.raided);
+
+        // Patrol cars run along the two streets and can be dodged.
+        if (Math.random() < dt * .22) cars.push({
+          x: Math.random() < .5 ? -35 : W + 35,
+          y: Math.random() < .5 ? 195 : 425,
+          speed: (Math.random() < .5 ? 1 : -1) * (105 + Math.random() * 50)
+        });
+        cars.forEach(car => { car.x += car.speed * dt; });
+        cars = cars.filter(car => car.x > -60 && car.x < W + 60);
+        cars.forEach(car => {
+          if (Math.hypot(player.x - car.x, (player.y - car.y) * 1.35) < 27 && player.invuln <= 0) {
+            player.health--; player.invuln = 1.1; say("УВОРОТ! МАШИНА ПРОНЕСЛАСЬ");
+            if (player.health <= 0) state = "caught";
+          }
+        });
+
+        police.forEach((cop, i) => {
+          const d = distance(player, cop) || 1;
+          cop.x += (player.x - cop.x) / d * cop.speed * dt;
+          cop.y += (player.y - cop.y) / d * cop.speed * dt;
+          cop.cooldown -= dt;
+          if (cop.cooldown <= 0 && d < 390) {
+            bullets.push({ x: cop.x, y: cop.y, vx: (player.x - cop.x) / d * 155, vy: (player.y - cop.y) / d * 155 });
+            cop.cooldown = 2.3 + i * .45;
+          }
+          if (d < 23 && player.invuln <= 0) {
+            player.health--; player.invuln = 1.2;
+            say("ПОЛИЦИЯ ПРИЖАЛА КОМАНДУ");
+            if (player.health <= 0) state = "caught";
+          }
+        });
+        helicopter.angle += dt * .75;
+        helicopter.x = clamp(player.x + Math.cos(helicopter.angle) * helicopter.radius, 36, W - 36);
+        helicopter.y = clamp(player.y - 90 + Math.sin(helicopter.angle) * 55, 55, H - 50);
+        helicopter.cooldown -= dt;
+        if (helicopter.cooldown <= 0) {
+          const d = distance(player, helicopter) || 1;
+          bullets.push({ x: helicopter.x, y: helicopter.y + 8,
+            vx: (player.x - helicopter.x) / d * 125, vy: (player.y - helicopter.y) / d * 125, air: true });
+          helicopter.cooldown = 3.1;
+        }
+        bullets.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; });
+        bullets = bullets.filter(b => b.x > -12 && b.x < W + 12 && b.y > 30 && b.y < H + 12);
+        bullets.forEach(b => {
+          if (distance(player, b) < 16 && player.invuln <= 0) {
+            b.x = -100;
+            player.health--; player.invuln = 1.1;
+            say("УВОРОТ ОТ ПОЛИЦЕЙСКОГО!");
+            if (player.health <= 0) state = "caught";
+          }
+        });
+        if (player.raids >= 3 && player.clothes >= 6) state = "won";
+      }
+      function render() {
+        drawWorld();
+        clothing.forEach((item, i) => { if (!item.found) drawShirt(item.x, item.y, Math.sin(time * 4 + i) * 3); });
+        convoys.forEach(drawConvoy);
+        cars.forEach(car => drawCar(car));
+        police.forEach(cop => drawPerson(cop.x, cop.y, "cop"));
+        bullets.forEach(b => {
+          ctx.fillStyle = b.air ? "#fff5a8" : "#df6686";
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.air ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+        });
+        if (state === "playing" || state === "won" || state === "caught") {
+          drawHelicopter();
+          if (player.invuln <= 0 || Math.floor(time * 14) % 2 === 0) drawCrew();
+        }
+        drawHUD();
+        if (state === "playing") {
+          if (toastTime > 0) {
+            rect(W / 2 - 155, 44, 310, 28, "rgba(17,20,43,.88)");
+            text(toast, W / 2, 63, 12, colors.yellow, "center");
+          }
+          const nearby = convoys.some(van => distance(player, van) < 90);
+          if (nearby) text("E — ОБЫСКАТЬ КОНВОЙ", player.x, player.y - 32, 11, colors.yellow, "center");
+        }
+        if (state === "title") drawOverlay("КОРОВАНЫ!", "Собери команду, обнови гардероб и перехвати грузовики.", "Без озвучки и диалогов — только пиксельная погоня.");
+        if (state === "won") drawOverlay("ДЕЛО СДЕЛАНО!", "Команда собрала вещи и обчистила три конвоя.", "Успешный побег! Нажми Enter, чтобы сыграть ещё раз.");
+        if (state === "caught") drawOverlay("ПОГОНЯ ОКОНЧЕНА", "Полиция остановила команду. Никто не пострадал.", "Попробуй снова: уворачивайся и используй рывок.");
+      }
+      function frame(now) {
+        const dt = Math.min((now - (frame.last || now)) / 1000, .033);
+        frame.last = now; update(dt); render(); requestAnimationFrame(frame);
+      }
+      window.addEventListener("keydown", event => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
+        if (event.code === "KeyE" && !event.repeat) { raidPressed = true; event.preventDefault(); }
+        keys.add(event.code);
+        if (event.code === "Enter" && state !== "playing") start();
+      });
+      window.addEventListener("keyup", event => keys.delete(event.code));
+      window.addEventListener("blur", () => keys.clear());
+      document.querySelectorAll("[data-key]").forEach(button => {
+        const code = button.dataset.key;
+        const press = event => {
+          event.preventDefault();
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          keys.add(code); button.setPointerCapture?.(event.pointerId);
+          if (code === "Enter" && state !== "playing") start();
+        };
+        const release = event => { event.preventDefault(); keys.delete(code); };
+        button.addEventListener("pointerdown", press);
+        ["pointerup", "pointercancel", "lostpointercapture"].forEach(name => button.addEventListener(name, release));
+      });
+      document.querySelector("[data-action='raid']").addEventListener("pointerdown", event => {
+        event.preventDefault();
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        raidPressed = true;
+      });
+      reset();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
